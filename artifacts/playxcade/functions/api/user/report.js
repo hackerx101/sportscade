@@ -88,7 +88,7 @@ export async function onRequestPost(context) {
       TableName: "AuditLogs",
       Item: marshall({
         UserId: reportedUserId,
-        Timestamp: now,
+        TimeStamp: now,
         AuditId: auditId,
         action: "report",
         reporterId,
@@ -105,7 +105,7 @@ export async function onRequestPost(context) {
       TableName: "AuditLogs",
       Item: marshall({
         UserId: reporterId,
-        Timestamp: `${now}_sent`,
+        TimeStamp: `${now}_sent`,
         AuditId: `${auditId}_reporter`,
         action: "reported",
         reportedUserId,

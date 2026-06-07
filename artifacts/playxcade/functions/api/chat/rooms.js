@@ -71,7 +71,7 @@ export async function onRequestGet(context) {
       FilterExpression: "contains(ChatRoomId, :uid)",
       ExpressionAttributeValues: marshall({ ":uid": myUserId }),
       ProjectionExpression: "ChatRoomId, #ts, message, senderId",
-      ExpressionAttributeNames: { "#ts": "Timestamp" },
+      ExpressionAttributeNames: { "#ts": "TimeStamp" },
     }));
 
     const items = (scanRes.Items || []).map(i => unmarshall(i));
@@ -80,10 +80,10 @@ export async function onRequestGet(context) {
     const roomMap = {};
     for (const item of items) {
       const roomId = item.ChatRoomId;
-      if (!roomMap[roomId] || item.Timestamp > roomMap[roomId].lastTimestamp) {
+      if (!roomMap[roomId] || item.TimeStamp > roomMap[roomId].lastTimestamp) {
         roomMap[roomId] = {
           chatRoomId: roomId,
-          lastTimestamp: item.Timestamp,
+          lastTimestamp: item.TimeStamp,
           lastMessage: item.message,
           lastSenderId: item.senderId,
         };

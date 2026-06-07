@@ -72,16 +72,38 @@
       </div>
     </div>
 
-    <!-- ─── VIDEOS TAB ─── -->
-    <div class="tab-panel" id="tabVideos">
+    <!-- ─── DISCOVER TAB ─── -->
+    <div class="tab-panel" id="tabDiscover">
       <div class="feed-header">
-        <div class="feed-title">Videos</div>
+        <div class="feed-title">Discover</div>
       </div>
-      <div class="videos-grid" id="videosGrid">
-        <div class="empty-state" style="grid-column: 1/-1;">
-          <i class="fa-solid fa-video"></i>
-          <h3>No videos yet</h3>
-          <p>Post your first highlight reel</p>
+
+      <div class="discover-search-wrap">
+        <div class="dm-search" style="margin-bottom:10px;">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="discoverSearch" placeholder="Search athletes &amp; coaches…"
+            oninput="onDiscoverSearch(this.value)" autocomplete="off" />
+          <span id="discoverClear" onclick="clearDiscover()"
+            style="display:none; cursor:pointer; padding:0 4px; color:var(--text2);">
+            <i class="fa-solid fa-xmark"></i>
+          </span>
+        </div>
+        <div class="discover-filters">
+          <button class="filter-pill active" id="filterAll" onclick="setDiscoverFilter('all')">All</button>
+          <button class="filter-pill" id="filterPlayers" onclick="setDiscoverFilter('player')">
+            <i class="fa-solid fa-person-running" style="font-size:11px;"></i> Players
+          </button>
+          <button class="filter-pill" id="filterCoaches" onclick="setDiscoverFilter('coach')">
+            <i class="fa-solid fa-whistle" style="font-size:11px;"></i> Coaches
+          </button>
+        </div>
+      </div>
+
+      <div id="discoverResults">
+        <div class="empty-state" style="margin-top: 40px;">
+          <i class="fa-solid fa-compass"></i>
+          <h3>Find Athletes &amp; Coaches</h3>
+          <p>Search by username to discover people in your sport</p>
         </div>
       </div>
     </div>
@@ -242,13 +264,13 @@
       <i class="fa-solid fa-house"></i>
       <span>Home</span>
     </button>
+    <button class="nav-item" id="navDiscover" onclick="switchTab('discover')">
+      <i class="fa-solid fa-compass"></i>
+      <span>Discover</span>
+    </button>
     <button class="nav-item post-btn" onclick="openPostModal()">
       <i class="fa-solid fa-plus-square"></i>
       <span>Post</span>
-    </button>
-    <button class="nav-item" id="navVideos" onclick="switchTab('videos')">
-      <i class="fa-solid fa-video"></i>
-      <span>Videos</span>
     </button>
     <button class="nav-item" id="navDM" onclick="switchTab('dm')">
       <i class="fa-solid fa-message"></i>

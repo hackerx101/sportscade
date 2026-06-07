@@ -131,7 +131,7 @@ function switchTab(tab) {
   if (navEl) navEl.classList.add('active');
 
   if (tab === 'dm') loadDMRooms();
-  if (tab === 'videos') loadVideos();
+  if (tab === 'discover') focusDiscover();
 }
 
 function goToSettingsTab() { switchTab('settings'); }
@@ -1018,7 +1018,147 @@ function formatTime(timestamp) {
   return d.toLocaleDateString();
 }
 
-// Close modals on overlay click
+// ─── DISCOVER ────────────────────────────────────────────────────────
+let discoverFilter = 'all';
+let discoverTimer = null;
+let lastDiscoverQuery = '';
+
+function focusDiscover() {
+  const inp = document.getElementById('discoverSearch');
+  if (inp) setTimeout(() => inp.focus(), 150);
+}
+
+function setDiscoverFilter(role) {
+  discoverFilter = role;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  const map = { all: 'filterAll', player: 'filterPlayers', coach: 'filterCoaches' };
+  const el = document.getElementById(map[role]);
+  if (el) el.classList.add('active');
+  const q = (document.getElementById('discoverSearch')?.value || '').trim();
+  if (q.length >= 1) searchUsers(q);
+}
+
+function onDiscoverSearch(val) {
+  const clearBtn = document.getElementById('discoverClear');
+  if (clearBtn) clearBtn.style.display = val ? 'inline' : 'none';
+  clearTimeout(discoverTimer);
+  const q = val.trim();
+  if (!q) {
+    document.getElementById('discoverResults').innerHTML = `
+      <div class="empty-state" style="margin-top:40px;">
+        <i class="fa-solid fa-compass"></i>
+        <h3>Find Athletes &amp; Coaches</h3>
+        <p>Search by username to discover people in your sport</p>
+      </div>`;
+    return;
+  }
+  if (q.length < 1) return;
+  discoverTimer = setTimeout(() => searchUsers(q), 320);
+}
+
+function clearDiscover() {
+  const inp = document.getElementById('discoverSearch');
+  if (inp) { inp.value = ''; inp.focus(); }
+  document.getElementById('discoverClear').style.display = 'none';
+  document.getElementById('discoverResults').innerHTML = `
+    <div class="empty-state" style="margin-top:40px;">
+      <i class="fa-solid fa-compass"></i>
+      <h3>Find Athletes &amp; Coaches</h3>
+      <p>Search by username to discover people in your sport</p>
+    </div>`;
+}
+
+async function searchUsers(q) {
+  lastDiscoverQuery = q;
+  const container = document.getElementById('discoverResults');
+  container.innerHTML = `<div class="discover-loading">
+    <div class="spinner" style="width:28px;height:28px;margin:40px auto;display:block;border-width:3px;"></div>
+  </div>`;
+
+  try {
+    const roleParam = discoverFilter !== 'all' ? `&role=${discoverFilter}` : '';
+    const r = await api.get(`/user/search?q=${encodeURIComponent(q)}${roleParam}`);
+    if (!r.ok) throw new Error('Search failed');
+    const users = await r.json();
+
+    // Don't render stale results if query changed during fetch
+    if (lastDiscoverQuery !== q) return;
+
+    if (!users || users.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin-top:40px;">
+          <i class="fa-solid fa-user-slash"></i>
+          <h3>No results for "@${escHtml(q)}"</h3>
+          <p>Try a different name or remove the filter</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `<div class="discover-list">${users.map(renderDiscoverCard).join('')}</div>`;
+  } catch {
+    container.innerHTML = `
+      <div class="empty-state" style="margin-top:40px;">
+        <i class="fa-solid fa-wifi"></i>
+        <h3>Search unavailable</h3>
+        <p>Check your connection and try again</p>
+      </div>`;
+  }
+}
+
+function renderDiscoverCard(user) {
+  const initial = (user.username || 'U')[0].toUpperCase();
+  const isCoach = user.role === 'coach';
+  const roleLabel = isCoach ? '🏋️ Coach' : '⚡ Player';
+  const roleClass = isCoach ? 'badge-coach' : 'badge-player';
+  const sport = user.sport ? `<span class="discover-sport"><i class="fa-solid fa-trophy" style="font-size:10px;"></i> ${escHtml(user.sport)}</span>` : '';
+  const position = user.position ? `<span class="discover-pos">${escHtml(user.position)}</span>` : '';
+  const bio = user.bio ? `<div class="discover-bio">${escHtml(user.bio.slice(0, 80))}${user.bio.length > 80 ? '…' : ''}</div>` : '';
+
+  return `
+    <div class="discover-card" onclick="viewUserProfile('${escHtml(user.userId)}')">
+      <div class="discover-avatar" style="cursor:pointer;">
+        ${user.avatarUrl
+          ? `<img src="${escHtml(user.avatarUrl)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`
+          : initial}
+      </div>
+      <div class="discover-info">
+        <div class="discover-name">@${escHtml(user.username)}</div>
+        <div class="discover-meta">
+          <span class="feed-badge ${roleClass}" style="font-size:10px;padding:2px 7px;">${roleLabel}</span>
+          ${sport}${position}
+        </div>
+        ${bio}
+      </div>
+      <button class="btn btn-secondary btn-sm discover-dm-btn"
+        onclick="event.stopPropagation(); startDMWith('${escHtml(user.userId)}', '${escHtml(user.username)}')">
+        <i class="fa-solid fa-message"></i>
+      </button>
+    </div>`;
+}
+
+function startDMWith(userId, username) {
+  switchTab('dm');
+  setTimeout(() => openChatWith(userId, username), 200);
+}
+
+// ─── HELPER: open a chat with a specific user directly ────────────────
+function openChatWith(userId, username) {
+  const myId = Auth.getUserId() || '';
+  const roomId = [myId, userId].sort().join('#');
+  currentChatRoom = { chatRoomId: roomId, otherUserId: userId, otherUsername: username };
+
+  const av = document.getElementById('chatAvatar');
+  if (av) av.textContent = (username || 'U')[0].toUpperCase();
+  const nm = document.getElementById('chatName');
+  if (nm) nm.textContent = `@${username}`;
+
+  document.getElementById('dmList').style.display = 'none';
+  const cv = document.getElementById('chatView');
+  cv.classList.add('active');
+  loadChatMessages(roomId);
+}
+
+// ─── CLOSE modals on overlay click
 document.getElementById('postModal').addEventListener('click', function(e) {
   if (e.target === this) closePostModal();
 });

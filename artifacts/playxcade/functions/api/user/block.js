@@ -104,7 +104,7 @@ export async function onRequestPost(context) {
         TableName: "AuditLogs",
         Item: marshall({
           UserId: myUserId,
-          Timestamp: new Date().toISOString(),
+          TimeStamp: new Date().toISOString(),
           action: "block",
           targetUserId,
           details: `User ${myUserId} blocked ${targetUserId}`,

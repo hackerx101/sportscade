@@ -86,7 +86,7 @@ export async function onRequestGet(context) {
         chatRoomId: m.ChatRoomId,
         senderId: m.senderId,
         message: m.message,
-        timestamp: m.Timestamp,
+        timestamp: m.TimeStamp,
         read: m.read || false,
       };
     });
@@ -123,7 +123,7 @@ export async function onRequestPost(context) {
       TableName: "ChatMessages",
       Item: marshall({
         ChatRoomId: roomId,
-        Timestamp: timestamp,
+        TimeStamp: timestamp,
         MessageId: messageId,
         senderId: myUserId,
         recipientId: recipientId || "",

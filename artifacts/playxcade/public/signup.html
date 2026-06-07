@@ -41,9 +41,12 @@
         <div class="form-group">
           <label class="form-label" for="username">Username</label>
           <div class="form-input-wrap">
-            <input class="form-input" type="text" id="username" placeholder="@yourhandle" autocomplete="username" />
+            <input class="form-input" type="text" id="username" placeholder="@yourhandle" autocomplete="username"
+              oninput="onUsernameInput(this.value)" />
+            <span class="input-icon" id="usernameStatus" style="pointer-events:none;"></span>
           </div>
           <div class="form-error" id="usernameError"></div>
+          <div id="usernameAvail" style="font-size:12px;margin-top:4px;min-height:16px;"></div>
         </div>
 
         <div class="form-group">
@@ -116,6 +119,60 @@
 
   let selectedRole = '';
   let signupEmail = '';
+  let usernameTimer = null;
+  let usernameAvailable = null;
+
+  function onUsernameInput(val) {
+    const clean = val.trim().toLowerCase();
+    clearError('usernameError');
+    const avail = document.getElementById('usernameAvail');
+    const status = document.getElementById('usernameStatus');
+    usernameAvailable = null;
+
+    if (!clean || clean.length < 3) {
+      avail.textContent = clean.length > 0 ? 'At least 3 characters required' : '';
+      avail.style.color = 'var(--danger)';
+      status.innerHTML = '';
+      return;
+    }
+    if (!/^[a-z0-9_\.]+$/.test(clean)) {
+      avail.textContent = 'Only letters, numbers, _ and . allowed';
+      avail.style.color = 'var(--danger)';
+      status.innerHTML = '';
+      return;
+    }
+
+    avail.textContent = 'Checking…';
+    avail.style.color = 'var(--text2)';
+    status.innerHTML = '';
+
+    clearTimeout(usernameTimer);
+    usernameTimer = setTimeout(() => checkUsernameAvail(clean), 500);
+  }
+
+  async function checkUsernameAvail(username) {
+    const avail = document.getElementById('usernameAvail');
+    const status = document.getElementById('usernameStatus');
+    try {
+      const res = await fetch(`/api/user/check-username?username=${encodeURIComponent(username)}`);
+      const data = await res.json();
+      if (data.available) {
+        avail.textContent = '✓ Username is available';
+        avail.style.color = '#22c55e';
+        status.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#22c55e;"></i>';
+        usernameAvailable = true;
+      } else {
+        avail.textContent = data.reason || '✗ Username already taken';
+        avail.style.color = 'var(--danger)';
+        status.innerHTML = '<i class="fa-solid fa-circle-xmark" style="color:var(--danger);"></i>';
+        usernameAvailable = false;
+      }
+    } catch {
+      avail.textContent = '';
+      status.innerHTML = '';
+      usernameAvailable = null;
+    }
+  }
 
   function selectRole(role) {
     selectedRole = role;
@@ -148,7 +205,8 @@
     let valid = true;
     if (!selectedRole) { showError('roleError', 'Please select your role'); valid = false; }
     if (!username || username.length < 3) { showError('usernameError', 'Username must be at least 3 characters'); valid = false; }
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) { showError('usernameError', 'Only letters, numbers, and underscores'); valid = false; }
+    if (!/^[a-zA-Z0-9_\.]+$/.test(username)) { showError('usernameError', 'Only letters, numbers, _ and . allowed'); valid = false; }
+    if (usernameAvailable === false) { showError('usernameError', 'That username is taken — pick another'); valid = false; }
     if (!email || !email.includes('@')) { showError('emailError', 'Enter a valid email'); valid = false; }
     if (!password || password.length < 8) { showError('pwdError', 'Password must be at least 8 characters'); valid = false; }
     if (password !== confirmPwd) { showError('cpwdError', 'Passwords do not match'); valid = false; }
