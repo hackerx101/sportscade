@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In – Playxcade</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="wordmark">Play<span>xcade</span></div>
+      <div class="tagline">Game On. Every Day.</div>
+    </div>
+
+    <h2 class="auth-title">Welcome back</h2>
+    <p class="auth-subtitle">Sign in to your account</p>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label" for="email">Email address</label>
+        <div class="form-input-wrap">
+          <input class="form-input" type="email" id="email" placeholder="you@example.com" autocomplete="email" required />
+        </div>
+        <div class="form-error" id="emailError"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <div class="form-input-wrap">
+          <input class="form-input" type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required />
+          <span class="input-icon" onclick="togglePwd()"><i class="fa-solid fa-eye" id="pwdIcon"></i></span>
+        </div>
+        <div class="form-error" id="pwdError"></div>
+      </div>
+
+      <div style="text-align: right; margin-bottom: 20px;">
+        <a href="#" style="font-size: 13px; color: var(--accent);" onclick="showForgot()">Forgot password?</a>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="loginBtn">
+        <span id="loginBtnText">Sign In</span>
+        <span id="loginSpinner" class="spinner" style="display:none;"></span>
+      </button>
+    </form>
+
+    <div class="divider">or</div>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="signup.html">Create one</a>
+    </div>
+  </div>
+
+  <!-- Confirm Email Form (shown for unconfirmed accounts) -->
+  <div class="auth-card" id="confirmCard" style="display:none; margin-top: 16px;">
+    <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Verify Your Email</h3>
+    <p style="font-size: 13px; color: var(--text2); margin-bottom: 16px;">Enter the confirmation code we sent to your email.</p>
+    <div class="form-group">
+      <input class="form-input" type="text" id="confirmCode" placeholder="6-digit code" maxlength="6" inputmode="numeric" />
+    </div>
+    <button class="btn btn-primary" onclick="handleConfirm()">Verify & Continue</button>
+  </div>
+</div>
+
+<script>
+  // Redirect if already logged in
+  if (localStorage.getItem('pxc_token')) {
+    window.location.href = 'home.html';
+  }
+
+  let pendingEmail = '';
+
+  function togglePwd() {
+    const inp = document.getElementById('password');
+    const ic = document.getElementById('pwdIcon');
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      ic.className = 'fa-solid fa-eye-slash';
+    } else {
+      inp.type = 'password';
+      ic.className = 'fa-solid fa-eye';
+    }
+  }
+
+  function showForgot() {
+    const email = document.getElementById('email').value.trim();
+    if (!email) {
+      showError('emailError', 'Enter your email first to reset your password');
+      return;
+    }
+    showToast('Password reset email sent (feature available in full deployment)', 'info');
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    clearErrors();
+
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!email) { showError('emailError', 'Email is required'); return; }
+    if (!password) { showError('pwdError', 'Password is required'); return; }
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code === 'UserNotConfirmedException') {
+          pendingEmail = email;
+          document.getElementById('confirmCard').style.display = 'block';
+          showToast('Please verify your email first', 'info');
+        } else {
+          showError('pwdError', data.error || 'Invalid credentials');
+        }
+        return;
+      }
+
+      // Store tokens
+      localStorage.setItem('pxc_token', data.IdToken);
+      localStorage.setItem('pxc_refresh', data.RefreshToken);
+      localStorage.setItem('pxc_access', data.AccessToken);
+      localStorage.setItem('pxc_email', email);
+
+      showToast('Welcome back!', 'success');
+      setTimeout(() => window.location.href = 'home.html', 800);
+
+    } catch (err) {
+      showError('pwdError', 'Connection error. Try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleConfirm() {
+    const code = document.getElementById('confirmCode').value.trim();
+    if (!code || code.length < 6) {
+      showToast('Enter the 6-digit code', 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/auth/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingEmail, code })
+      });
+      if (res.ok) {
+        document.getElementById('confirmCard').style.display = 'none';
+        showToast('Email verified! Sign in now.', 'success');
+      } else {
+        const d = await res.json();
+        showToast(d.error || 'Invalid code', 'error');
+      }
+    } catch {
+      showToast('Connection error', 'error');
+    }
+  }
+
+  function setLoading(on) {
+    document.getElementById('loginBtn').disabled = on;
+    document.getElementById('loginBtnText').style.display = on ? 'none' : 'inline';
+    document.getElementById('loginSpinner').style.display = on ? 'inline-block' : 'none';
+  }
+
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  function clearErrors() {
+    document.querySelectorAll('.form-error').forEach(e => e.classList.remove('show'));
+  }
+
+  function showToast(msg, type = 'info') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    const icon = type === 'error' ? 'circle-exclamation' : type === 'success' ? 'circle-check' : 'circle-info';
+    t.innerHTML = `<i class="fa-solid fa-${icon}"></i><span>${msg}</span>`;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Playxcade"
+version = "1.0.0"
+id = "artifacts/playxcade"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18738
+
+[services.development]
+run = "pnpm --filter @workspace/playxcade run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/playxcade", "run", "build" ]
+publicDir = "artifacts/playxcade/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18738"
+BASE_PATH = "/"

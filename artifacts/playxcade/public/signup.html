@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Join Playxcade</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="auth-page" style="justify-content: flex-start; padding-top: 32px; overflow-y: auto; min-height: 100vh;">
+  <div class="auth-card" style="max-width: 420px; width: 100%;">
+    <div class="auth-logo">
+      <div class="wordmark">Play<span>xcade</span></div>
+      <div class="tagline">Create your athlete profile</div>
+    </div>
+
+    <div id="signupStep">
+      <h2 class="auth-title">Create Account</h2>
+      <p class="auth-subtitle">Join thousands of athletes and coaches</p>
+
+      <form id="signupForm" onsubmit="handleSignup(event)">
+        <div class="form-group">
+          <label class="form-label">I am a...</label>
+          <div class="role-select">
+            <button type="button" class="role-btn" id="rolePlayer" onclick="selectRole('player')">
+              <i class="fa-solid fa-running"></i>
+              Player / Athlete
+            </button>
+            <button type="button" class="role-btn" id="roleCoach" onclick="selectRole('coach')">
+              <i class="fa-solid fa-whistle"></i>
+              Coach / Trainer
+            </button>
+          </div>
+          <div class="form-error" id="roleError"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="username">Username</label>
+          <div class="form-input-wrap">
+            <input class="form-input" type="text" id="username" placeholder="@yourhandle" autocomplete="username" />
+          </div>
+          <div class="form-error" id="usernameError"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email address</label>
+          <input class="form-input" type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+          <div class="form-error" id="emailError"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="form-input-wrap">
+            <input class="form-input" type="password" id="password" placeholder="Minimum 8 characters" autocomplete="new-password" />
+            <span class="input-icon" onclick="togglePwd('password', 'pwdIcon')"><i class="fa-solid fa-eye" id="pwdIcon"></i></span>
+          </div>
+          <div class="form-error" id="pwdError"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="confirmPwd">Confirm Password</label>
+          <div class="form-input-wrap">
+            <input class="form-input" type="password" id="confirmPwd" placeholder="Re-enter your password" autocomplete="new-password" />
+            <span class="input-icon" onclick="togglePwd('confirmPwd', 'cpwdIcon')"><i class="fa-solid fa-eye" id="cpwdIcon"></i></span>
+          </div>
+          <div class="form-error" id="cpwdError"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="signupBtn">
+          <span id="signupBtnText">Create Account</span>
+          <span id="signupSpinner" class="spinner" style="display:none;"></span>
+        </button>
+      </form>
+
+      <div class="auth-footer" style="margin-top: 20px;">
+        Already have an account? <a href="login.html">Sign In</a>
+      </div>
+    </div>
+
+    <!-- Confirm step -->
+    <div id="confirmStep" style="display:none;">
+      <div style="text-align:center; margin-bottom: 24px;">
+        <div style="font-size: 48px; margin-bottom: 12px;">📧</div>
+        <h2 class="auth-title">Verify Your Email</h2>
+        <p class="auth-subtitle" id="confirmSubtitle">Enter the code we sent to your email</p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Confirmation Code</label>
+        <input class="form-input" type="text" id="confirmCode" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric"
+          style="text-align:center; font-size: 22px; letter-spacing: 8px; font-weight: 700;" />
+        <div class="form-error" id="codeError"></div>
+      </div>
+
+      <button class="btn btn-primary" onclick="handleConfirm()">
+        <span id="confirmBtnText">Verify Email</span>
+        <span id="confirmSpinner" class="spinner" style="display:none;"></span>
+      </button>
+
+      <p style="text-align: center; margin-top: 16px; font-size: 13px; color: var(--text2);">
+        Didn't receive it? <a href="#" onclick="resendCode()" style="color: var(--accent);">Resend code</a>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  if (localStorage.getItem('pxc_token')) {
+    window.location.href = 'home.html';
+  }
+
+  let selectedRole = '';
+  let signupEmail = '';
+
+  function selectRole(role) {
+    selectedRole = role;
+    document.getElementById('rolePlayer').classList.toggle('selected', role === 'player');
+    document.getElementById('roleCoach').classList.toggle('selected', role === 'coach');
+    clearError('roleError');
+  }
+
+  function togglePwd(inputId, iconId) {
+    const inp = document.getElementById(inputId);
+    const ic = document.getElementById(iconId);
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      ic.className = 'fa-solid fa-eye-slash';
+    } else {
+      inp.type = 'password';
+      ic.className = 'fa-solid fa-eye';
+    }
+  }
+
+  async function handleSignup(e) {
+    e.preventDefault();
+    clearAllErrors();
+
+    const username = document.getElementById('username').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const confirmPwd = document.getElementById('confirmPwd').value;
+
+    let valid = true;
+    if (!selectedRole) { showError('roleError', 'Please select your role'); valid = false; }
+    if (!username || username.length < 3) { showError('usernameError', 'Username must be at least 3 characters'); valid = false; }
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) { showError('usernameError', 'Only letters, numbers, and underscores'); valid = false; }
+    if (!email || !email.includes('@')) { showError('emailError', 'Enter a valid email'); valid = false; }
+    if (!password || password.length < 8) { showError('pwdError', 'Password must be at least 8 characters'); valid = false; }
+    if (password !== confirmPwd) { showError('cpwdError', 'Passwords do not match'); valid = false; }
+    if (!valid) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, username, role: selectedRole })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError('emailError', data.error || 'Signup failed');
+        return;
+      }
+
+      signupEmail = email;
+      document.getElementById('signupStep').style.display = 'none';
+      document.getElementById('confirmStep').style.display = 'block';
+      document.getElementById('confirmSubtitle').textContent = `We sent a code to ${email}`;
+
+    } catch {
+      showError('emailError', 'Connection error. Try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleConfirm() {
+    const code = document.getElementById('confirmCode').value.trim();
+    if (!code || code.length < 6) {
+      showError('codeError', 'Enter the 6-digit code');
+      return;
+    }
+
+    document.getElementById('confirmBtnText').style.display = 'none';
+    document.getElementById('confirmSpinner').style.display = 'inline-block';
+
+    try {
+      const res = await fetch('/api/auth/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: signupEmail, code })
+      });
+
+      if (res.ok) {
+        showToast('Account verified! Signing you in…', 'success');
+        // Auto-login after confirm
+        setTimeout(() => window.location.href = 'login.html', 1500);
+      } else {
+        const d = await res.json();
+        showError('codeError', d.error || 'Invalid code');
+      }
+    } catch {
+      showError('codeError', 'Connection error');
+    } finally {
+      document.getElementById('confirmBtnText').style.display = 'inline';
+      document.getElementById('confirmSpinner').style.display = 'none';
+    }
+  }
+
+  async function resendCode() {
+    try {
+      await fetch('/api/auth/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: signupEmail, resend: true })
+      });
+      showToast('Code resent!', 'success');
+    } catch {
+      showToast('Failed to resend', 'error');
+    }
+  }
+
+  function setLoading(on) {
+    document.getElementById('signupBtn').disabled = on;
+    document.getElementById('signupBtnText').style.display = on ? 'none' : 'inline';
+    document.getElementById('signupSpinner').style.display = on ? 'inline-block' : 'none';
+  }
+
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  function clearError(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('show');
+  }
+
+  function clearAllErrors() {
+    document.querySelectorAll('.form-error').forEach(e => e.classList.remove('show'));
+  }
+
+  function showToast(msg, type = 'info') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    const icon = type === 'error' ? 'circle-exclamation' : type === 'success' ? 'circle-check' : 'circle-info';
+    t.innerHTML = `<i class="fa-solid fa-${icon}"></i><span>${msg}</span>`;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+</script>
+</body>
+</html>

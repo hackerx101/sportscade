@@ -1,0 +1,34 @@
+# Run: npm install then wrangler pages dev public for local test.
+# Connect GitHub to Cloudflare Pages for auto deploy.
+# Add AWS env vars in Pages Settings > Environment variables.
+#
+# Required env vars:
+#   AWS_REGION               (e.g. us-east-1)
+#   COGNITO_USER_POOL_ID     (e.g. us-east-1_abc123)
+#   COGNITO_CLIENT_ID        (your Cognito app client ID)
+#   AWS_ACCESS_KEY_ID        (IAM user with DynamoDB + S3 + Cognito access)
+#   AWS_SECRET_ACCESS_KEY    (IAM secret key)
+#   S3_BUCKET_NAME           (your S3 bucket name)
+
+name = "playxcade"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[vars]
+APP_ENV = "production"
+
+# DynamoDB Tables required:
+#   UserProfile  — pk: UserId
+#   FeedPosts    — pk: UserId, sk: PostId
+#   ChatMessages — pk: ChatRoomId, sk: Timestamp
+#   AuditLogs    — pk: UserId, sk: Timestamp
+
+# S3 Bucket CORS config (paste in AWS Console > Bucket > Permissions > CORS):
+# [
+#   {
+#     "AllowedHeaders": ["*"],
+#     "AllowedMethods": ["GET", "PUT", "POST"],
+#     "AllowedOrigins": ["*"],
+#     "ExposeHeaders": ["ETag"]
+#   }
+# ]

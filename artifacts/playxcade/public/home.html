@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playxcade</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ─── APP SHELL ─── -->
+<div class="app-shell active" id="appShell">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-logo">Play<span>xcade</span></div>
+    <div class="header-actions">
+      <button class="header-btn" onclick="toggleNotifPanel()" title="Notifications">
+        <i class="fa-solid fa-bell"></i>
+        <span class="notif-badge" id="notifBadge" style="display:none;"></span>
+      </button>
+      <button class="header-btn" onclick="goToSettingsTab()" title="Settings">
+        <i class="fa-solid fa-gear"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="app-content" id="appContent">
+
+    <!-- ─── HOME TAB ─── -->
+    <div class="tab-panel active" id="tabHome">
+      <div class="feed-header">
+        <div class="feed-title">Feed</div>
+        <span class="feed-badge" id="feedBadge"></span>
+      </div>
+
+      <!-- Stories -->
+      <div class="stories-row" id="storiesRow">
+        <div class="story-item">
+          <div class="story-avatar add-story" onclick="openPostModal()"><i class="fa-solid fa-plus"></i></div>
+          <div class="story-name">Your Story</div>
+        </div>
+      </div>
+
+      <!-- Feed posts -->
+      <div id="feedPosts">
+        <!-- Skeleton loaders -->
+        <div class="skeleton-card">
+          <div class="skeleton-row">
+            <div class="skeleton skeleton-avatar"></div>
+            <div class="skeleton-lines">
+              <div class="skeleton skeleton-line"></div>
+              <div class="skeleton skeleton-line short"></div>
+            </div>
+          </div>
+          <div class="skeleton skeleton-media"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton-row">
+            <div class="skeleton skeleton-avatar"></div>
+            <div class="skeleton-lines">
+              <div class="skeleton skeleton-line"></div>
+              <div class="skeleton skeleton-line short"></div>
+            </div>
+          </div>
+          <div class="skeleton skeleton-media" style="height: 160px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── VIDEOS TAB ─── -->
+    <div class="tab-panel" id="tabVideos">
+      <div class="feed-header">
+        <div class="feed-title">Videos</div>
+      </div>
+      <div class="videos-grid" id="videosGrid">
+        <div class="empty-state" style="grid-column: 1/-1;">
+          <i class="fa-solid fa-video"></i>
+          <h3>No videos yet</h3>
+          <p>Post your first highlight reel</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── DM TAB ─── -->
+    <div class="tab-panel" id="tabDM">
+      <!-- DM List -->
+      <div id="dmList">
+        <div class="dm-header">
+          <h2>Messages</h2>
+          <button class="header-btn" onclick="openNewDM()">
+            <i class="fa-solid fa-edit"></i>
+          </button>
+        </div>
+        <div class="dm-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" placeholder="Search conversations…" oninput="filterDMs(this.value)" />
+        </div>
+        <div id="dmRooms">
+          <div class="empty-state">
+            <i class="fa-solid fa-message"></i>
+            <h3>No messages yet</h3>
+            <p>Start a conversation with an athlete or coach</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat View (hidden until a DM is opened) -->
+      <div class="chat-view" id="chatView">
+        <div class="chat-header">
+          <button class="chat-back" onclick="closeChatView()"><i class="fa-solid fa-arrow-left"></i></button>
+          <div class="dm-avatar" id="chatAvatar" style="width:38px;height:38px;font-size:14px;"></div>
+          <div style="flex:1;">
+            <div style="font-size:15px;font-weight:700;" id="chatName"></div>
+            <div style="font-size:12px;color:var(--text2);" id="chatStatus">Active now</div>
+          </div>
+          <button class="header-btn" onclick="viewChatUserProfile()"><i class="fa-solid fa-user"></i></button>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-bar">
+          <textarea class="chat-input" id="chatInput" placeholder="Type a message…" rows="1"
+            onkeydown="chatKeydown(event)" oninput="autoResize(this)"></textarea>
+          <button class="chat-send-btn" onclick="sendMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── SETTINGS TAB ─── -->
+    <div class="tab-panel" id="tabSettings">
+      <div class="settings-wrap">
+
+        <!-- Profile card -->
+        <div class="settings-profile-card">
+          <div class="profile-avatar-large" id="settingsAvatar"></div>
+          <div class="profile-info">
+            <div class="profile-name" id="settingsName">Loading…</div>
+            <div class="profile-handle" id="settingsHandle"></div>
+            <div class="profile-role-tag">
+              <span class="feed-badge" id="settingsRoleBadge"></span>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="openEditProfile()">Edit</button>
+        </div>
+
+        <!-- Account -->
+        <div class="settings-section">
+          <div class="settings-section-title">Account</div>
+          <div class="settings-item" onclick="openEditProfile()">
+            <div class="settings-icon si-orange"><i class="fa-solid fa-user-pen"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Edit Profile</div>
+              <div class="settings-item-sub">Update bio, sport, position</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="openChangePassword()">
+            <div class="settings-icon si-blue"><i class="fa-solid fa-lock"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Change Password</div>
+              <div class="settings-item-sub">Update your password</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+        </div>
+
+        <!-- Privacy -->
+        <div class="settings-section">
+          <div class="settings-section-title">Privacy & Safety</div>
+          <div class="settings-item" onclick="viewBlockedUsers()">
+            <div class="settings-icon si-red"><i class="fa-solid fa-ban"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Blocked Users</div>
+              <div class="settings-item-sub">Manage who you've blocked</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="openPrivacySettings()">
+            <div class="settings-icon si-purple"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Privacy Settings</div>
+              <div class="settings-item-sub">Control who sees your content</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="settings-section">
+          <div class="settings-section-title">Notifications</div>
+          <div class="settings-item" onclick="openNotifSettings()">
+            <div class="settings-icon si-green"><i class="fa-solid fa-bell"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Notification Preferences</div>
+              <div class="settings-item-sub">Likes, comments, new followers</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+        </div>
+
+        <!-- Support -->
+        <div class="settings-section">
+          <div class="settings-section-title">Support</div>
+          <div class="settings-item" onclick="openHelp()">
+            <div class="settings-icon si-blue"><i class="fa-solid fa-circle-question"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Help & FAQ</div>
+              <div class="settings-item-sub">Get support</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="openAbout()">
+            <div class="settings-icon si-purple"><i class="fa-solid fa-info-circle"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">About Playxcade</div>
+              <div class="settings-item-sub">Version 1.0.0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sign out -->
+        <div class="settings-section">
+          <div class="settings-item" onclick="confirmLogout()">
+            <div class="settings-icon si-red"><i class="fa-solid fa-arrow-right-from-bracket"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name" style="color:var(--danger);">Sign Out</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="navHome" onclick="switchTab('home')">
+      <i class="fa-solid fa-house"></i>
+      <span>Home</span>
+    </button>
+    <button class="nav-item post-btn" onclick="openPostModal()">
+      <i class="fa-solid fa-plus-square"></i>
+      <span>Post</span>
+    </button>
+    <button class="nav-item" id="navVideos" onclick="switchTab('videos')">
+      <i class="fa-solid fa-video"></i>
+      <span>Videos</span>
+    </button>
+    <button class="nav-item" id="navDM" onclick="switchTab('dm')">
+      <i class="fa-solid fa-message"></i>
+      <span>DM</span>
+    </button>
+    <button class="nav-item" id="navSettings" onclick="switchTab('settings')">
+      <i class="fa-solid fa-gear"></i>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- ─── NOTIFICATION PANEL ─── -->
+<div class="notif-panel" id="notifPanel">
+  <div class="notif-panel-header">
+    <h3>Notifications</h3>
+    <button class="btn-ghost" style="font-size:12px;padding:4px 8px;" onclick="markAllNotifRead()">Mark all read</button>
+  </div>
+  <div id="notifList">
+    <div class="empty-state" style="padding: 40px 20px;">
+      <i class="fa-solid fa-bell"></i>
+      <h3>No notifications</h3>
+      <p>You're all caught up!</p>
+    </div>
+  </div>
+</div>
+
+<!-- ─── POST MODAL ─── -->
+<div class="modal-overlay" id="postModal">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Create Post</div>
+
+    <div class="upload-preview" id="uploadPreview">
+      <img id="uploadPreviewImg" src="" alt="" style="display:none;" />
+      <video id="uploadPreviewVideo" controls style="display:none;"></video>
+      <button class="upload-preview-remove" onclick="removeUpload()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="upload-zone" id="uploadZone" onclick="triggerUpload()">
+      <i class="fa-solid fa-cloud-arrow-up"></i>
+      <p>Tap to upload photo or video</p>
+      <p style="font-size: 12px; margin-top: 4px; opacity: 0.6;">MP4, MOV, JPG, PNG • Max 50MB</p>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*,video/*" style="display:none;" onchange="handleFileSelect(event)" />
+
+    <textarea class="post-textarea" id="postText" placeholder="What's happening in your world? 🏆" maxlength="500"></textarea>
+
+    <div class="upload-progress" id="uploadProgress">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="progress-text" id="progressText">Uploading…</div>
+    </div>
+
+    <div style="display:flex; gap: 10px;">
+      <button class="btn btn-secondary" onclick="closePostModal()" style="max-width:100px;">Cancel</button>
+      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost()">Share Post</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── PROFILE VIEW MODAL ─── -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-sheet" onclick="event.stopPropagation()" style="max-height: 90vh; overflow-y: auto; padding: 0;">
+    <div class="profile-view" id="profileViewContent"></div>
+    <div style="padding: 0 18px 20px; display:flex; align-items:center;">
+      <button class="btn btn-secondary btn-sm" onclick="closeProfileModal()" style="width: 100%;">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── CONFIRM MODAL ─── -->
+<div class="confirm-modal" id="confirmModal">
+  <div class="confirm-card">
+    <div class="confirm-icon" id="confirmIcon">⚠️</div>
+    <div class="confirm-title" id="confirmTitle">Are you sure?</div>
+    <div class="confirm-text" id="confirmText">This action cannot be undone.</div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+      <button class="btn btn-danger" id="confirmActionBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── SUBSETTINGS MODALS ─── -->
+<div class="modal-overlay" id="subSettingsModal">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="subSettingsTitle"></div>
+    <div id="subSettingsContent"></div>
+    <button class="btn btn-secondary" onclick="closeSubSettings()" style="margin-top:12px;">Done</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

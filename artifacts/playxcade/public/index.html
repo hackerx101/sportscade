@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playxcade – Game On</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="onboard-wrap">
+  <div class="slides-container" id="slidesContainer">
+
+    <!-- Slide 1: Welcome -->
+    <div class="slide">
+      <div class="slide-bg"></div>
+      <div class="slide-logo">Play<span>xcade</span></div>
+      <div class="slide-icon"><i class="fa-solid fa-trophy"></i></div>
+      <h1>Where <span>Champions</span> Connect</h1>
+      <p>The ultimate social platform built exclusively for athletes, coaches, and sports enthusiasts.</p>
+    </div>
+
+    <!-- Slide 2: Connect -->
+    <div class="slide">
+      <div class="slide-bg"></div>
+      <div class="slide-icon green"><i class="fa-solid fa-users"></i></div>
+      <h1>Build Your <span>Network</span></h1>
+      <p>Connect with players, coaches, and scouts from every sport and every level of competition.</p>
+    </div>
+
+    <!-- Slide 3: Share -->
+    <div class="slide">
+      <div class="slide-bg"></div>
+      <div class="slide-icon blue"><i class="fa-solid fa-video"></i></div>
+      <h1>Share Your <span>Highlights</span></h1>
+      <p>Post photos and videos of your best moments. Let your game do the talking.</p>
+    </div>
+
+    <!-- Slide 4: Discover -->
+    <div class="slide">
+      <div class="slide-bg"></div>
+      <div class="slide-icon"><i class="fa-solid fa-bolt"></i></div>
+      <h1>Discover <span>Opportunities</span></h1>
+      <p>Players find elite coaches. Coaches discover top talent. Your next level starts here.</p>
+    </div>
+
+    <!-- Slide 5: Terms -->
+    <div class="slide" style="justify-content: flex-start; padding-top: 48px;">
+      <div class="slide-logo" style="margin-bottom: 6px;">Play<span>xcade</span></div>
+      <p style="color: var(--text2); font-size: 14px; margin-bottom: 16px;">Please review and agree to our terms before joining</p>
+
+      <div class="terms-box">
+        <h4>Terms of Service</h4>
+        <p>By using Playxcade, you agree to use the platform in accordance with all applicable laws. You are responsible for all content you post.</p>
+        <h4>Community Standards</h4>
+        <p>Playxcade is a sports-first community. We have zero tolerance for harassment, hate speech, or inappropriate content. Violations will result in immediate account suspension.</p>
+        <h4>Content Policy</h4>
+        <p>You retain ownership of all content you upload. By posting, you grant Playxcade a worldwide license to display your content on the platform. You may not post content that violates third-party intellectual property rights.</p>
+        <h4>Privacy Policy</h4>
+        <p>We collect data necessary to operate the platform. We do not sell your personal data to third parties. Athletic performance data shared on the platform is visible to other users by default.</p>
+        <h4>Account Responsibility</h4>
+        <p>You must be 13 years or older to use Playxcade. You are responsible for maintaining the security of your account credentials. Report any unauthorized access immediately.</p>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="termsCheck" />
+        <label for="termsCheck">I have read and agree to Playxcade's <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></label>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="onboard-bottom">
+  <div class="dots" id="dots">
+    <div class="dot active"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+  <button class="btn btn-primary" id="nextBtn" onclick="nextSlide()">
+    Get Started <i class="fa-solid fa-arrow-right"></i>
+  </button>
+
+  <button class="btn-ghost" id="skipBtn" onclick="skipToLogin()">
+    Already have an account? <strong>Sign In</strong>
+  </button>
+</div>
+
+<script>
+  let currentSlide = 0;
+  const total = 5;
+
+  function updateSlide() {
+    document.getElementById('slidesContainer').style.transform = `translateX(-${currentSlide * 20}%)`;
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i === currentSlide);
+    });
+    const nextBtn = document.getElementById('nextBtn');
+    if (currentSlide === total - 1) {
+      nextBtn.innerHTML = 'Join Playxcade <i class="fa-solid fa-check"></i>';
+      nextBtn.onclick = finishOnboarding;
+    } else {
+      nextBtn.innerHTML = 'Continue <i class="fa-solid fa-arrow-right"></i>';
+      nextBtn.onclick = nextSlide;
+    }
+  }
+
+  function nextSlide() {
+    if (currentSlide < total - 1) {
+      currentSlide++;
+      updateSlide();
+    }
+  }
+
+  function skipToLogin() {
+    window.location.href = 'login.html';
+  }
+
+  function finishOnboarding() {
+    const check = document.getElementById('termsCheck');
+    if (!check.checked) {
+      showToast('Please agree to the Terms of Service to continue', 'error');
+      return;
+    }
+    localStorage.setItem('pxc_onboarded', '1');
+    window.location.href = 'signup.html';
+  }
+
+  function showToast(msg, type = 'info') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    const icon = type === 'error' ? 'circle-exclamation' : type === 'success' ? 'circle-check' : 'circle-info';
+    t.innerHTML = `<i class="fa-solid fa-${icon}"></i><span>${msg}</span>`;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  // Redirect if already logged in
+  if (localStorage.getItem('pxc_token')) {
+    window.location.href = 'home.html';
+  }
+</script>
+</body>
+</html>
