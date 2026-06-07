@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: POST /api/auth/signup
 // Registers a new user in Cognito and creates their DynamoDB UserProfile.
-// Enforces username uniqueness via DynamoDB scan BEFORE calling Cognito.
+// Username uniqueness is enforced via DynamoDB scan before Cognito call.
 
 import { CognitoIdentityProviderClient, SignUpCommand } from "@aws-sdk/client-cognito-identity-provider";
 import { DynamoDBClient, PutItemCommand, ScanCommand } from "@aws-sdk/client-dynamodb";
@@ -39,28 +39,29 @@ export async function onRequestPost(context) {
     const { email, password, username, role } = await request.json();
 
     if (!email || !password || !username || !role) {
-      return json({ error: "All fields are required" }, 400);
+      return json({ error: "All fields are required", code: "MissingFields" }, 400);
     }
 
     if (!["player", "coach"].includes(role)) {
-      return json({ error: "Role must be 'player' or 'coach'" }, 400);
+      return json({ error: "Role must be 'player' or 'coach'", code: "InvalidRole" }, 400);
     }
 
-    // Validate username format
+    // ── Username validation ────────────────────────────────────────────
     const cleanUsername = username.trim().toLowerCase();
     if (cleanUsername.length < 3) {
-      return json({ error: "Username must be at least 3 characters" }, 400);
+      return json({ error: "Username must be at least 3 characters", code: "InvalidUsername" }, 400);
     }
     if (!/^[a-z0-9_\.]+$/.test(cleanUsername)) {
-      return json({ error: "Username may only contain letters, numbers, underscores and dots" }, 400);
+      return json({ error: "Username may only contain letters, numbers, _ and .", code: "InvalidUsername" }, 400);
     }
 
-    // ── Username uniqueness check ─────────────────────────────────────
     const db = dynamo(env);
+
+    // ── Username uniqueness check ──────────────────────────────────────
     const existing = await db.send(new ScanCommand({
       TableName: "UserProfile",
       FilterExpression: "#un = :u",
-      ExpressionAttributeNames: { "#un": "username" },
+      ExpressionAttributeNames: { "#un": "Username" },
       ExpressionAttributeValues: marshall({ ":u": cleanUsername }),
       Select: "COUNT",
     }));
@@ -88,30 +89,29 @@ export async function onRequestPost(context) {
       UserAttributes: [
         { Name: "email", Value: email },
         { Name: "preferred_username", Value: cleanUsername },
-        { Name: "custom:role", Value: role },
       ],
     }));
 
     const userId = signupResult.UserSub;
 
-    // ── Create UserProfile in DynamoDB ────────────────────────────────
+    // ── Create UserProfile in DynamoDB (new schema) ───────────────────
     await db.send(new PutItemCommand({
       TableName: "UserProfile",
       Item: marshall({
         UserId: userId,
-        username: cleanUsername,
+        Username: cleanUsername,
         email: email,
         role: role,
-        bio: "",
+        Bio: "",
         sport: "",
         position: "",
         blockedUsers: [],
-        followers: 0,
-        following: 0,
+        FollowersAmount: 0,
+        FollowingAmount: 0,
         postCount: 0,
-        createdAt: new Date().toISOString(),
+        CreatedAt: new Date().toISOString(),
+        IsDeleted: false,
       }),
-      // Belt-and-suspenders: reject if username was just taken by a race condition
       ConditionExpression: "attribute_not_exists(UserId)",
     }));
 
@@ -122,11 +122,13 @@ export async function onRequestPost(context) {
     }, 201);
 
   } catch (e) {
+    const code = e.name || e.__type || "SignupError";
     if (e.name === "ConditionalCheckFailedException") {
       return json({ error: "Account creation conflict. Please try again.", code: "ConflictError" }, 409);
     }
-    const code = e.name || e.__type || "SignupError";
-    const status = ["UsernameExistsException", "UsernameTaken"].includes(code) ? 409 : 400;
-    return json({ error: e.message, code }, status);
+    if (code === "UsernameExistsException") {
+      return json({ error: "An account with this email already exists.", code: "EmailTaken" }, 409);
+    }
+    return json({ error: e.message, code }, 400);
   }
 }

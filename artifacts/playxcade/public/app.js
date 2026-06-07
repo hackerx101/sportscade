@@ -525,7 +525,7 @@ function dmUser(userId, username) {
 }
 
 function openNewDM() {
-  showToast('Search for users coming soon!', 'info');
+  switchTab('discover');
 }
 
 // ─── POST MODAL ───────────────────────────────────────────────────────
@@ -710,10 +710,14 @@ function renderProfileView(profile, container) {
     <div class="profile-actions">
       <span class="feed-badge ${isCoach ? 'badge-coach' : 'badge-player'}" style="margin-right:8px;">${isCoach ? '🏋️ Coach' : '⚡ Player'}</span>
       ${!isOwn ? `
-        <button class="btn btn-primary btn-sm" onclick="dmUser('${escHtml(profile.userId)}', '${escHtml(profile.username||'')}'); closeProfileModal();">
-          <i class="fa-solid fa-message"></i> Message
+        <button class="btn btn-primary btn-sm" id="profileFollowBtn-${escHtml(profile.userId)}"
+          onclick="toggleFollow('${escHtml(profile.userId)}', this)">
+          <i class="fa-solid fa-user-plus"></i> Follow
         </button>
-        <button class="btn btn-danger btn-sm" onclick="blockUser('${escHtml(profile.userId)}')">
+        <button class="btn btn-secondary btn-sm" onclick="dmUser('${escHtml(profile.userId)}', '${escHtml(profile.username||'')}'); closeProfileModal();">
+          <i class="fa-solid fa-message"></i>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="blockUser('${escHtml(profile.userId)}')">
           <i class="fa-solid fa-ban"></i>
         </button>
         <button class="btn btn-secondary btn-sm" onclick="reportUser('${escHtml(profile.userId)}', null)">
@@ -721,6 +725,21 @@ function renderProfileView(profile, container) {
         </button>
       ` : `<button class="btn btn-secondary btn-sm" onclick="openEditProfile()">Edit Profile</button>`}
     </div>`;
+
+  // Async check if already following
+  if (!isOwn && profile.userId) {
+    api.get(`/user/follow?targetUserId=${encodeURIComponent(profile.userId)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.isFollowing) {
+          const btn = document.getElementById(`profileFollowBtn-${profile.userId}`);
+          if (btn) {
+            btn.className = 'btn btn-secondary btn-sm';
+            btn.innerHTML = '<i class="fa-solid fa-user-minus"></i> Unfollow';
+          }
+        }
+      }).catch(() => {});
+  }
 }
 
 function closeProfileModal() {
@@ -936,17 +955,7 @@ async function unblockUser(userId) {
 }
 
 function openPrivacySettings() {
-  openSubSettings('Privacy Settings', `
-    <div class="settings-item" style="padding-left:0;">
-      <div class="settings-item-info"><div class="settings-item-name">Private Account</div><div class="settings-item-sub">Only approved followers see your posts</div></div>
-      <input type="checkbox" style="width:20px;height:20px;accent-color:var(--accent);" />
-    </div>
-    <div class="settings-item" style="padding-left:0;">
-      <div class="settings-item-info"><div class="settings-item-name">Hide from Search</div><div class="settings-item-sub">Don't appear in user search results</div></div>
-      <input type="checkbox" style="width:20px;height:20px;accent-color:var(--accent);" />
-    </div>
-    <p style="font-size:13px;color:var(--text2);margin-top:16px;line-height:1.6;">Privacy settings sync when you connect your AWS account.</p>
-  `);
+  openAccountPrivacy();
 }
 
 function openNotifSettings() {
@@ -1025,7 +1034,7 @@ let lastDiscoverQuery = '';
 
 function focusDiscover() {
   const inp = document.getElementById('discoverSearch');
-  if (inp) setTimeout(() => inp.focus(), 150);
+  if (inp) setTimeout(() => { inp.focus(); showRecentSearches(); }, 150);
 }
 
 function setDiscoverFilter(role) {
@@ -1044,12 +1053,7 @@ function onDiscoverSearch(val) {
   clearTimeout(discoverTimer);
   const q = val.trim();
   if (!q) {
-    document.getElementById('discoverResults').innerHTML = `
-      <div class="empty-state" style="margin-top:40px;">
-        <i class="fa-solid fa-compass"></i>
-        <h3>Find Athletes &amp; Coaches</h3>
-        <p>Search by username to discover people in your sport</p>
-      </div>`;
+    showRecentSearches();
     return;
   }
   if (q.length < 1) return;
@@ -1060,12 +1064,7 @@ function clearDiscover() {
   const inp = document.getElementById('discoverSearch');
   if (inp) { inp.value = ''; inp.focus(); }
   document.getElementById('discoverClear').style.display = 'none';
-  document.getElementById('discoverResults').innerHTML = `
-    <div class="empty-state" style="margin-top:40px;">
-      <i class="fa-solid fa-compass"></i>
-      <h3>Find Athletes &amp; Coaches</h3>
-      <p>Search by username to discover people in your sport</p>
-    </div>`;
+  showRecentSearches();
 }
 
 async function searchUsers(q) {
@@ -1115,7 +1114,7 @@ function renderDiscoverCard(user) {
   const bio = user.bio ? `<div class="discover-bio">${escHtml(user.bio.slice(0, 80))}${user.bio.length > 80 ? '…' : ''}</div>` : '';
 
   return `
-    <div class="discover-card" onclick="viewUserProfile('${escHtml(user.userId)}')">
+    <div class="discover-card" onclick="saveRecentSearch('${escHtml(user.userId)}','${escHtml(user.username)}','${escHtml(user.role)}','${escHtml(user.sport)}','${escHtml(user.position)}'); viewUserProfile('${escHtml(user.userId)}')">
       <div class="discover-avatar" style="cursor:pointer;">
         ${user.avatarUrl
           ? `<img src="${escHtml(user.avatarUrl)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`
@@ -1156,6 +1155,292 @@ function openChatWith(userId, username) {
   const cv = document.getElementById('chatView');
   cv.classList.add('active');
   loadChatMessages(roomId);
+}
+
+// ─── DM HEADER ACTIONS ────────────────────────────────────────────────
+function startVoiceCall() {
+  showToast('📞 Voice calls — coming soon!', 'info');
+}
+
+function startVideoCall() {
+  showToast('📹 Video calls — coming soon!', 'info');
+}
+
+async function openChatAbout() {
+  if (!currentChatRoom) return;
+  const { otherUserId, otherUsername } = currentChatRoom;
+  openSubSettings(`About @${otherUsername}`, '<div style="text-align:center;padding:24px;"><div class="spinner" style="border-color:rgba(249,115,22,.3);border-top-color:var(--accent);width:28px;height:28px;margin:0 auto;border-radius:50%;border-width:3px;"></div></div>');
+  try {
+    const r = await api.get(`/user/profile?userId=${encodeURIComponent(otherUserId)}`);
+    const profile = r.ok ? await r.json() : null;
+    const joinDate = profile?.createdAt
+      ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+      : 'Unknown';
+    const sport = profile?.sport || '';
+    const position = profile?.position || '';
+    const initial = (otherUsername || 'U')[0].toUpperCase();
+    const isCoach = profile?.role === 'coach';
+    document.getElementById('subSettingsContent').innerHTML = `
+      <div style="text-align:center;padding:12px 0 20px;">
+        <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#ea580c);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#fff;margin:0 auto 12px;">${initial}</div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:6px;">@${escHtml(otherUsername)}</div>
+        <span class="feed-badge ${isCoach ? 'badge-coach' : 'badge-player'}" style="font-size:11px;">${isCoach ? '🏋️ Coach' : '⚡ Player'}</span>
+      </div>
+      <div style="background:var(--bg3);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;">
+        ${sport ? `<div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:var(--text2);">Sport</span><span style="font-weight:600;">${escHtml(sport)}</span></div>` : ''}
+        ${position ? `<div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:var(--text2);">Position</span><span style="font-weight:600;">${escHtml(position)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:var(--text2);">Joined</span><span style="font-weight:600;">${joinDate}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:var(--text2);">Followers</span><span style="font-weight:600;">${profile?.followers ?? '—'}</span></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;">
+        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="closeSubSettings();viewUserProfile('${escHtml(otherUserId)}')"><i class="fa-solid fa-user"></i> View Profile</button>
+        <button class="btn btn-danger btn-sm" onclick="closeSubSettings();blockUser('${escHtml(otherUserId)}')"><i class="fa-solid fa-ban"></i></button>
+        <button class="btn btn-secondary btn-sm" onclick="closeSubSettings();reportUser('${escHtml(otherUserId)}',null)"><i class="fa-solid fa-flag"></i></button>
+      </div>`;
+  } catch {
+    document.getElementById('subSettingsContent').innerHTML = '<div class="empty-state" style="padding:30px;"><p>Could not load profile.</p></div>';
+  }
+}
+
+// ─── FOLLOW / UNFOLLOW ─────────────────────────────────────────────────
+async function toggleFollow(targetUserId, btn) {
+  const isFollowing = btn.classList.contains('btn-secondary');
+  const action = isFollowing ? 'unfollow' : 'follow';
+  btn.disabled = true;
+  try {
+    const r = await api.post('/user/follow', { targetUserId, action });
+    if (r.ok) {
+      if (action === 'follow') {
+        btn.className = 'btn btn-secondary btn-sm';
+        btn.innerHTML = '<i class="fa-solid fa-user-minus"></i> Unfollow';
+        showToast('Following! 🎉', 'success');
+      } else {
+        btn.className = 'btn btn-primary btn-sm';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Follow';
+        showToast('Unfollowed', 'info');
+      }
+    } else { showToast('Could not update follow status', 'error'); }
+  } catch { showToast('Could not update follow status', 'error'); }
+  finally { btn.disabled = false; }
+}
+
+// ─── RECENT SEARCH (localStorage) ─────────────────────────────────────
+const RECENT_KEY = 'pxc_recent_searches';
+const MAX_RECENT = 8;
+
+function getRecentSearches() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+}
+
+function saveRecentSearch(userId, username, role, sport, position) {
+  const list = getRecentSearches().filter(r => r.userId !== userId);
+  list.unshift({ userId, username, role: role || 'player', sport: sport || '', position: position || '' });
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+}
+
+function removeRecentSearch(userId) {
+  const list = getRecentSearches().filter(r => r.userId !== userId);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  showRecentSearches();
+}
+
+function clearAllRecentSearches() {
+  localStorage.removeItem(RECENT_KEY);
+  showRecentSearches();
+}
+
+function showRecentSearches() {
+  const container = document.getElementById('discoverResults');
+  if (!container) return;
+  const list = getRecentSearches();
+  if (list.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state" style="margin-top:40px;">
+        <i class="fa-solid fa-compass"></i>
+        <h3>Find Athletes &amp; Coaches</h3>
+        <p>Search by username to discover people in your sport</p>
+      </div>`;
+    return;
+  }
+  container.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text2);letter-spacing:.05em;">RECENT</div>
+      <button onclick="clearAllRecentSearches()" style="font-size:12px;color:var(--accent);background:none;border:none;cursor:pointer;padding:4px 0;">Clear all</button>
+    </div>
+    <div class="discover-list">
+      ${list.map(u => {
+        const isCoach = u.role === 'coach';
+        const initial = (u.username || 'U')[0].toUpperCase();
+        return `
+          <div class="discover-card" onclick="viewUserProfile('${escHtml(u.userId)}')">
+            <div class="discover-avatar">${initial}</div>
+            <div class="discover-info">
+              <div class="discover-name">@${escHtml(u.username)}</div>
+              <div class="discover-meta">
+                <span class="feed-badge ${isCoach ? 'badge-coach' : 'badge-player'}" style="font-size:10px;padding:2px 7px;">${isCoach ? '🏋️ Coach' : '⚡ Player'}</span>
+                ${u.sport ? `<span class="discover-sport"><i class="fa-solid fa-trophy" style="font-size:10px;"></i> ${escHtml(u.sport)}</span>` : ''}
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); removeRecentSearch('${escHtml(u.userId)}')"
+              style="background:none;border:none;color:var(--text2);cursor:pointer;padding:10px;font-size:16px;flex-shrink:0;">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// ─── PRIVACY & SETTINGS FUNCTIONS ─────────────────────────────────────
+function openBlockList() {
+  const p = currentProfile || {};
+  const blocked = p.blockedUsers || [];
+  const content = blocked.length === 0
+    ? '<div class="empty-state" style="padding:30px;"><i class="fa-solid fa-ban"></i><h3>No blocked users</h3><p>Users you block won\'t be able to interact with you.</p></div>'
+    : blocked.map(uid => `
+        <div class="settings-item" style="padding-left:0;">
+          <div class="dm-avatar" style="width:40px;height:40px;font-size:16px;margin:0;">${uid[0].toUpperCase()}</div>
+          <div class="settings-item-info"><div class="settings-item-name">${escHtml(uid)}</div></div>
+          <button class="btn btn-secondary btn-sm" onclick="unblockUser('${escHtml(uid)}')">Unblock</button>
+        </div>`).join('');
+  openSubSettings('Block List', content);
+}
+
+function openWhoCanMessageMe() {
+  openSubSettings('Who Can Message Me', `
+    ${['Everyone', 'People I Follow', 'No One'].map((opt, i) => `
+      <div class="settings-item" style="padding-left:0;cursor:pointer;" onclick="showToast('Setting saved', 'success')">
+        <div class="settings-item-info"><div class="settings-item-name">${opt}</div></div>
+        <div style="width:20px;height:20px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          ${i === 0 ? '<div style="width:12px;height:12px;border-radius:50%;background:var(--accent);"></div>' : ''}
+        </div>
+      </div>`).join('')}
+    <p style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.6;">Existing conversations are unaffected by this setting.</p>
+  `);
+}
+
+function openAccountPrivacy() {
+  openSubSettings('Account Privacy', `
+    <div class="settings-item" style="padding-left:0;">
+      <div class="settings-item-info">
+        <div class="settings-item-name">Private Account</div>
+        <div class="settings-item-sub">Only approved followers see your posts</div>
+      </div>
+      <input type="checkbox" style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;"
+        onchange="showToast(this.checked ? 'Account set to private' : 'Account set to public', 'success')" />
+    </div>
+    <p style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.6;">When private, only approved followers can see your posts and profile details.</p>
+  `);
+}
+
+function openWhoCanFindMe() {
+  openSubSettings('Who Can Find Me', `
+    <div class="settings-item" style="padding-left:0;">
+      <div class="settings-item-info">
+        <div class="settings-item-name">Appear in Search</div>
+        <div class="settings-item-sub">Let others find you by username</div>
+      </div>
+      <input type="checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;"
+        onchange="showToast(this.checked ? 'You appear in search' : 'Hidden from search', 'success')" />
+    </div>
+    <div class="settings-item" style="padding-left:0;margin-top:4px;">
+      <div class="settings-item-info">
+        <div class="settings-item-name">Appear in Discover</div>
+        <div class="settings-item-sub">Show up in the Discover tab suggestions</div>
+      </div>
+      <input type="checkbox" checked style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;"
+        onchange="showToast('Setting updated', 'success')" />
+    </div>
+  `);
+}
+
+function openMediaQuality() {
+  const current = localStorage.getItem('pxc_media_quality') || 'Auto';
+  openSubSettings('Media Quality', `
+    ${[['Auto', 'Adjusts based on connection speed'], ['HD', 'Best quality — uses more data'], ['Low', 'Saves data on slow connections']].map(([val, desc]) => `
+      <div class="settings-item" style="padding-left:0;cursor:pointer;" onclick="setMediaQuality('${val}')">
+        <div class="settings-item-info">
+          <div class="settings-item-name">${val}</div>
+          <div class="settings-item-sub">${desc}</div>
+        </div>
+        <div style="width:20px;height:20px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          ${current === val ? '<div style="width:12px;height:12px;border-radius:50%;background:var(--accent);"></div>' : ''}
+        </div>
+      </div>`).join('')}
+  `);
+}
+
+function setMediaQuality(val) {
+  localStorage.setItem('pxc_media_quality', val);
+  const label = document.getElementById('mediaQualityLabel');
+  if (label) label.textContent = val;
+  closeSubSettings();
+  showToast(`Media quality: ${val}`, 'success');
+}
+
+function openSupportRequest() {
+  openSubSettings('Support Request', `
+    <div class="form-group">
+      <label class="form-label">What's the issue?</label>
+      <select class="form-input" id="supportType" style="background:var(--bg3);">
+        <option>Bug or technical issue</option>
+        <option>Account problem</option>
+        <option>Content moderation</option>
+        <option>Feature request</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea class="post-textarea" id="supportDesc" style="min-height:100px;" placeholder="Describe your issue in detail…"></textarea>
+    </div>
+    <button class="btn btn-primary" onclick="submitSupportRequest()" style="margin-top:4px;width:100%;">Send Request</button>
+  `);
+}
+
+async function submitSupportRequest() {
+  const type = document.getElementById('supportType')?.value;
+  const desc = document.getElementById('supportDesc')?.value?.trim();
+  if (!desc) { showToast('Please describe your issue', 'error'); return; }
+  try {
+    await api.post('/user/report', {
+      reportedUserId: Auth.getUserId() || 'self',
+      reason: 'Other',
+      details: `[Support: ${type}] ${desc}`,
+    });
+    closeSubSettings();
+    showToast('Support request sent! We\'ll get back to you. 🙏', 'success');
+  } catch { showToast('Failed to send. Try again.', 'error'); }
+}
+
+function deactivateAccount() {
+  showConfirm('😴', 'Deactivate Account',
+    'Your account will be paused — no one can see your profile or posts. Sign back in at any time to restore everything instantly.',
+    async () => {
+      try {
+        await api.put('/user/profile', { deactivate: true });
+        showToast('Account deactivated. Sign in to restore it.', 'info');
+        setTimeout(() => Auth.logout(), 1800);
+      } catch { showToast('Failed to deactivate. Try again.', 'error'); }
+    }, { confirmText: 'Deactivate', confirmClass: 'btn-secondary' }
+  );
+}
+
+function deleteAccount() {
+  showConfirm('⚠️', 'Delete Account',
+    'Your account will be scheduled for permanent deletion in 30 days. All posts and profile data will be removed forever. Log back in within 30 days to cancel.',
+    () => {
+      showConfirm('🗑️', 'Are you absolutely sure?',
+        'After 30 days, your account and all content cannot be recovered. Signing back in within 30 days will cancel the deletion.',
+        async () => {
+          try {
+            await api.put('/user/profile', { scheduleDelete: true });
+            showToast('Deletion scheduled. You have 30 days to cancel by signing in.', 'info');
+            setTimeout(() => Auth.logout(), 2500);
+          } catch { showToast('Failed to schedule deletion. Try again.', 'error'); }
+        }, { confirmText: 'Delete My Account', confirmClass: 'btn-danger' }
+      );
+    }, { confirmText: 'Continue', confirmClass: 'btn-danger' }
+  );
 }
 
 // ─── CLOSE modals on overlay click

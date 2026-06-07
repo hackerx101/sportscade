@@ -1,6 +1,5 @@
 // Cloudflare Pages Function: GET/PUT /api/user/profile
-// GET: Fetch own profile (no userId param) or another user's profile (?userId=xxx)
-// PUT: Update own profile fields (bio, username, sport, position)
+// Uses new DynamoDB schema: Username, Bio, CreatedAt, FollowersAmount, FollowingAmount, IsDeleted
 
 import {
   DynamoDBClient,
@@ -50,7 +49,7 @@ function dynamo(env) {
   });
 }
 
-async function getProfile(db, userId) {
+async function getProfileItem(db, userId) {
   const res = await db.send(new QueryCommand({
     TableName: "UserProfile",
     KeyConditionExpression: "UserId = :uid",
@@ -58,6 +57,27 @@ async function getProfile(db, userId) {
     Limit: 1,
   }));
   return res.Items?.length ? unmarshall(res.Items[0]) : null;
+}
+
+// Map DynamoDB item → API response (keeps frontend field names stable)
+function profileResponse(p, postCount = 0) {
+  return {
+    userId: p.UserId,
+    username: p.Username || p.username || "",
+    email: p.email || "",
+    role: p.role || "player",
+    bio: p.Bio || p.bio || "",
+    sport: p.sport || "",
+    position: p.position || "",
+    blockedUsers: p.blockedUsers || [],
+    followers: p.FollowersAmount ?? p.followers ?? 0,
+    following: p.FollowingAmount ?? p.following ?? 0,
+    postCount: postCount || p.postCount || 0,
+    avatarUrl: p.avatarUrl || null,
+    createdAt: p.CreatedAt || p.createdAt || null,
+    isDeleted: p.IsDeleted || false,
+    deletionScheduledAt: p.DeletionScheduledAt || null,
+  };
 }
 
 export async function onRequestOptions() {
@@ -75,35 +95,19 @@ export async function onRequestGet(context) {
 
   try {
     const db = dynamo(env);
-    const profile = await getProfile(db, targetUserId);
+    const profile = await getProfileItem(db, targetUserId);
 
-    if (!profile) {
-      return json({ error: "Profile not found" }, 404);
-    }
+    if (!profile) return json({ error: "Profile not found" }, 404);
 
-    // Count posts by this user
+    // Count posts
     const postsRes = await db.send(new QueryCommand({
       TableName: "FeedPosts",
       KeyConditionExpression: "UserId = :uid",
       ExpressionAttributeValues: marshall({ ":uid": targetUserId }),
       Select: "COUNT",
-    }));
+    })).catch(() => ({ Count: 0 }));
 
-    return json({
-      userId: profile.UserId,
-      username: profile.username,
-      email: profile.email,
-      role: profile.role,
-      bio: profile.bio || "",
-      sport: profile.sport || "",
-      position: profile.position || "",
-      blockedUsers: profile.blockedUsers || [],
-      followers: profile.followers || 0,
-      following: profile.following || 0,
-      postCount: postsRes.Count || profile.postCount || 0,
-      avatarUrl: profile.avatarUrl || null,
-      createdAt: profile.createdAt,
-    });
+    return json(profileResponse(profile, postsRes.Count));
   } catch (e) {
     return json({ error: e.message }, 500);
   }
@@ -119,18 +123,56 @@ export async function onRequestPut(context) {
 
   try {
     const updates = await request.json();
-    const allowed = ["username", "bio", "sport", "position", "avatarUrl"];
+    const db = dynamo(env);
+
+    // ── Deactivation ──────────────────────────────────────────────────
+    if (updates.deactivate === true) {
+      await db.send(new UpdateItemCommand({
+        TableName: "UserProfile",
+        Key: marshall({ UserId: myUserId }),
+        UpdateExpression: "SET IsDeleted = :t",
+        ExpressionAttributeValues: { ":t": { BOOL: true } },
+      }));
+      return json({ success: true, action: "deactivated" });
+    }
+
+    // ── Schedule deletion (30 days) ───────────────────────────────────
+    if (updates.scheduleDelete === true) {
+      const deletionDate = new Date();
+      deletionDate.setDate(deletionDate.getDate() + 30);
+      await db.send(new UpdateItemCommand({
+        TableName: "UserProfile",
+        Key: marshall({ UserId: myUserId }),
+        UpdateExpression: "SET IsDeleted = :t, DeletionScheduledAt = :d",
+        ExpressionAttributeValues: {
+          ":t": { BOOL: true },
+          ":d": { S: deletionDate.toISOString() },
+        },
+      }));
+      return json({ success: true, action: "deletion_scheduled", deletionDate: deletionDate.toISOString() });
+    }
+
+    // ── Regular profile update ─────────────────────────────────────────
+    // Map frontend field names → DynamoDB attribute names
+    const fieldMap = {
+      username: "Username",
+      bio: "Bio",
+      sport: "sport",
+      position: "position",
+      avatarUrl: "avatarUrl",
+    };
+
     const setExprs = [];
     const exprNames = {};
     const exprVals = {};
 
-    for (const field of allowed) {
-      if (updates[field] !== undefined) {
-        const nameKey = `#${field}`;
-        const valKey = `:${field}`;
+    for (const [frontendKey, dbKey] of Object.entries(fieldMap)) {
+      if (updates[frontendKey] !== undefined) {
+        const nameKey = `#f${setExprs.length}`;
+        const valKey = `:v${setExprs.length}`;
         setExprs.push(`${nameKey} = ${valKey}`);
-        exprNames[nameKey] = field;
-        exprVals[valKey] = { S: String(updates[field]) };
+        exprNames[nameKey] = dbKey;
+        exprVals[valKey] = { S: String(updates[frontendKey]) };
       }
     }
 
@@ -138,7 +180,6 @@ export async function onRequestPut(context) {
       return json({ error: "No valid fields to update" }, 400);
     }
 
-    const db = dynamo(env);
     await db.send(new UpdateItemCommand({
       TableName: "UserProfile",
       Key: marshall({ UserId: myUserId }),
@@ -147,7 +188,7 @@ export async function onRequestPut(context) {
       ExpressionAttributeValues: exprVals,
     }));
 
-    return json({ success: true, updated: Object.keys(updates).filter(k => allowed.includes(k)) });
+    return json({ success: true, updated: Object.keys(updates).filter(k => fieldMap[k]) });
   } catch (e) {
     return json({ error: e.message }, 500);
   }

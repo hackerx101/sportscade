@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: GET /api/user/check-username?username=xxx
-// Returns { available: true } if the username is not taken, { available: false } if taken.
-// No auth required so signup page can call it before login exists.
+// Returns { available: true } if the username is not taken.
+// No auth required — called during signup before an account exists.
 
 import { DynamoDBClient, ScanCommand } from "@aws-sdk/client-dynamodb";
 import { marshall } from "@aws-sdk/util-dynamodb";
@@ -47,7 +47,7 @@ export async function onRequestGet(context) {
     const result = await db.send(new ScanCommand({
       TableName: "UserProfile",
       FilterExpression: "#un = :u",
-      ExpressionAttributeNames: { "#un": "username" },
+      ExpressionAttributeNames: { "#un": "Username" },
       ExpressionAttributeValues: marshall({ ":u": username }),
       Select: "COUNT",
     }));

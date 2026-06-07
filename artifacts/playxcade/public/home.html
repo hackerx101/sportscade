@@ -135,12 +135,14 @@
       <div class="chat-view" id="chatView">
         <div class="chat-header">
           <button class="chat-back" onclick="closeChatView()"><i class="fa-solid fa-arrow-left"></i></button>
-          <div class="dm-avatar" id="chatAvatar" style="width:38px;height:38px;font-size:14px;"></div>
-          <div style="flex:1;">
+          <div class="dm-avatar" id="chatAvatar" style="width:38px;height:38px;font-size:14px;cursor:pointer;" onclick="openChatAbout()"></div>
+          <div style="flex:1;cursor:pointer;" onclick="openChatAbout()">
             <div style="font-size:15px;font-weight:700;" id="chatName"></div>
-            <div style="font-size:12px;color:var(--text2);" id="chatStatus">Active now</div>
+            <div style="font-size:12px;color:var(--text2);" id="chatStatus">Tap for info</div>
           </div>
-          <button class="header-btn" onclick="viewChatUserProfile()"><i class="fa-solid fa-user"></i></button>
+          <button class="header-btn" onclick="startVoiceCall()" title="Voice call"><i class="fa-solid fa-phone"></i></button>
+          <button class="header-btn" onclick="startVideoCall()" title="Video call"><i class="fa-solid fa-video"></i></button>
+          <button class="header-btn" onclick="openChatAbout()" title="About"><i class="fa-solid fa-circle-info"></i></button>
         </div>
         <div class="chat-messages" id="chatMessages"></div>
         <div class="chat-input-bar">
@@ -168,9 +170,9 @@
           <button class="btn btn-secondary btn-sm" onclick="openEditProfile()">Edit</button>
         </div>
 
-        <!-- Account -->
+        <!-- Account Centre -->
         <div class="settings-section">
-          <div class="settings-section-title">Account</div>
+          <div class="settings-section-title">Account Centre</div>
           <div class="settings-item" onclick="openEditProfile()">
             <div class="settings-icon si-orange"><i class="fa-solid fa-user-pen"></i></div>
             <div class="settings-item-info">
@@ -191,33 +193,49 @@
 
         <!-- Privacy -->
         <div class="settings-section">
-          <div class="settings-section-title">Privacy & Safety</div>
-          <div class="settings-item" onclick="viewBlockedUsers()">
+          <div class="settings-section-title">Privacy</div>
+          <div class="settings-item" onclick="openBlockList()">
             <div class="settings-icon si-red"><i class="fa-solid fa-ban"></i></div>
             <div class="settings-item-info">
-              <div class="settings-item-name">Blocked Users</div>
+              <div class="settings-item-name">Block List</div>
               <div class="settings-item-sub">Manage who you've blocked</div>
             </div>
             <i class="fa-solid fa-chevron-right settings-item-end"></i>
           </div>
-          <div class="settings-item" onclick="openPrivacySettings()">
-            <div class="settings-icon si-purple"><i class="fa-solid fa-shield-halved"></i></div>
+          <div class="settings-item" onclick="openWhoCanMessageMe()">
+            <div class="settings-icon si-purple"><i class="fa-solid fa-comment-slash"></i></div>
             <div class="settings-item-info">
-              <div class="settings-item-name">Privacy Settings</div>
-              <div class="settings-item-sub">Control who sees your content</div>
+              <div class="settings-item-name">Who Can Message Me</div>
+              <div class="settings-item-sub">Control your DM inbox</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="openAccountPrivacy()">
+            <div class="settings-icon si-blue"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Account Privacy</div>
+              <div class="settings-item-sub">Public or private account</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="openWhoCanFindMe()">
+            <div class="settings-icon si-green"><i class="fa-solid fa-magnifying-glass"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Who Can Find Me</div>
+              <div class="settings-item-sub">Control your discoverability</div>
             </div>
             <i class="fa-solid fa-chevron-right settings-item-end"></i>
           </div>
         </div>
 
-        <!-- Notifications -->
+        <!-- Preferences -->
         <div class="settings-section">
-          <div class="settings-section-title">Notifications</div>
-          <div class="settings-item" onclick="openNotifSettings()">
-            <div class="settings-icon si-green"><i class="fa-solid fa-bell"></i></div>
+          <div class="settings-section-title">Preferences</div>
+          <div class="settings-item" onclick="openMediaQuality()">
+            <div class="settings-icon si-orange"><i class="fa-solid fa-sliders"></i></div>
             <div class="settings-item-info">
-              <div class="settings-item-name">Notification Preferences</div>
-              <div class="settings-item-sub">Likes, comments, new followers</div>
+              <div class="settings-item-name">Media Quality</div>
+              <div class="settings-item-sub" id="mediaQualityLabel">Auto</div>
             </div>
             <i class="fa-solid fa-chevron-right settings-item-end"></i>
           </div>
@@ -226,20 +244,42 @@
         <!-- Support -->
         <div class="settings-section">
           <div class="settings-section-title">Support</div>
-          <div class="settings-item" onclick="openHelp()">
-            <div class="settings-icon si-blue"><i class="fa-solid fa-circle-question"></i></div>
+          <div class="settings-item" onclick="openSupportRequest()">
+            <div class="settings-icon si-blue"><i class="fa-solid fa-headset"></i></div>
             <div class="settings-item-info">
-              <div class="settings-item-name">Help & FAQ</div>
-              <div class="settings-item-sub">Get support</div>
+              <div class="settings-item-name">Support Request</div>
+              <div class="settings-item-sub">Report a problem or get help</div>
             </div>
             <i class="fa-solid fa-chevron-right settings-item-end"></i>
           </div>
-          <div class="settings-item" onclick="openAbout()">
-            <div class="settings-icon si-purple"><i class="fa-solid fa-info-circle"></i></div>
+          <div class="settings-item" onclick="openHelp()">
+            <div class="settings-icon si-purple"><i class="fa-solid fa-circle-question"></i></div>
             <div class="settings-item-info">
-              <div class="settings-item-name">About Playxcade</div>
-              <div class="settings-item-sub">Version 1.0.0</div>
+              <div class="settings-item-name">Help &amp; FAQ</div>
+              <div class="settings-item-sub">Common questions answered</div>
             </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+        </div>
+
+        <!-- Account Actions -->
+        <div class="settings-section">
+          <div class="settings-section-title">Account</div>
+          <div class="settings-item" onclick="deactivateAccount()">
+            <div class="settings-icon si-orange"><i class="fa-solid fa-moon"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name">Deactivate Account</div>
+              <div class="settings-item-sub">Pause your account — relogin to restore</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
+          </div>
+          <div class="settings-item" onclick="deleteAccount()">
+            <div class="settings-icon si-red"><i class="fa-solid fa-trash-can"></i></div>
+            <div class="settings-item-info">
+              <div class="settings-item-name" style="color:var(--danger);">Delete Account</div>
+              <div class="settings-item-sub">Permanent after 30-day countdown</div>
+            </div>
+            <i class="fa-solid fa-chevron-right settings-item-end"></i>
           </div>
         </div>
 

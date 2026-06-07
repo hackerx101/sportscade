@@ -222,7 +222,14 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showError('emailError', data.error || 'Signup failed');
+        if (data.code === 'UsernameTaken' || data.code === 'InvalidUsername') {
+          showError('usernameError', data.error || 'Username is not available');
+          usernameAvailable = false;
+        } else if (data.code === 'EmailTaken') {
+          showError('emailError', 'An account with this email already exists');
+        } else {
+          showError('emailError', data.error || 'Signup failed. Please try again.');
+        }
         return;
       }
 
